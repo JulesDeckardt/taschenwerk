@@ -831,7 +831,7 @@ private fun QuickPill(
         if (shared != null && time == null) {
             val atMin = shared.value <= 7f
             Text(
-                q.label, color = tint, fontSize = shared.value.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                q.label, color = tint, style = androidx.compose.ui.text.TextStyle(fontSize = shared.value.sp, fontWeight = FontWeight.Bold), maxLines = 1,
                 softWrap = atMin, overflow = if (atMin) TextOverflow.Ellipsis else TextOverflow.Clip,
                 modifier = Modifier.weight(1f, fill = false),
                 onTextLayout = { r -> if (r.didOverflowWidth && shared.value > 7f) shared.value = (shared.value * 0.94f).coerceAtLeast(7f) }
