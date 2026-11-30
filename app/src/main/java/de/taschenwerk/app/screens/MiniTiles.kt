@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -128,7 +129,7 @@ private fun cleanCalc(s: String): String {
         }
         if (m != null) sb.append(m)
     }
-    return sb.toString().take(40)
+    return sb.toString().take(500)
 }
 
 /**
@@ -201,7 +202,7 @@ fun CalcTile(onOpen: (() -> Unit)? = null) {
                 if (!seg.contains(',')) set(e + if (seg.isEmpty()) "0," else ",")
             }
             else -> {
-                set(if (justEval) k else (e + k).take(40))
+                set(if (justEval) k else (e + k).take(500))
                 justEval = false
             }
         }
@@ -284,12 +285,20 @@ fun CalcTile(onOpen: (() -> Unit)? = null) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.End
         ) {
+            // Aufgeklappt (eigene Tasten): Zeile wie im großen Rechner – schrumpft, dann bleibt rechts das Getippte sichtbar
+            if (open && field.text.isNotEmpty()) EndScrollText(field.text, num(28.sp, FontWeight.SemiBold), p.ink, 18.sp, typing = true)
+            else {
+            // Mit Handy-Tastatur: Schrift schrumpft mit der Länge (bis 18 sp), danach scrollt das Feld mit dem Cursor
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val fieldW = with(androidx.compose.ui.platform.LocalDensity.current) { (LocalConfiguration.current.screenWidthDp.dp - 88.dp).toPx() }
+            val fullW = remember(field.text) { measurer.measure(field.text.ifEmpty { "0" }, num(28.sp, FontWeight.SemiBold), softWrap = false, maxLines = 1).size.width }
+            val fieldSize = if (fullW > fieldW) (28f * fieldW / fullW * 0.98f).coerceAtLeast(18f) else 28f
             BasicTextField(
                 value = field,
                 onValueChange = { onType(it) },
                 singleLine = true,
                 readOnly = open,
-                textStyle = num(28.sp, FontWeight.SemiBold).copy(color = p.ink, textAlign = TextAlign.End),
+                textStyle = num(fieldSize.sp, FontWeight.SemiBold).copy(color = p.ink, textAlign = TextAlign.End),
                 cursorBrush = SolidColor(p.ink),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { press("=") }),
@@ -303,6 +312,7 @@ fun CalcTile(onOpen: (() -> Unit)? = null) {
                     }
                 }
             )
+            }
             val small = when {
                 justEval && lastExpr.isNotEmpty() -> "$lastExpr ="
                 preview != null -> fmt(preview, 8)

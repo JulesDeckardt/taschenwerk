@@ -1,5 +1,6 @@
 package de.taschenwerk.app.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.togetherWith
 import android.app.NotificationManager
 import android.content.Context
@@ -288,9 +289,49 @@ fun TypingText(
             append(text.dropLast(k))
             if (k > 0) { pushStyle(androidx.compose.ui.text.SpanStyle(color = color.copy(alpha = a.value))); append(text.takeLast(k)); pop() }
         },
-        style = style, color = color, maxLines = maxLines, modifier = modifier,
+        style = style, color = color, maxLines = maxLines, modifier = modifier, softWrap = false,
         textAlign = androidx.compose.ui.text.style.TextAlign.End
     )
+}
+
+/**
+ * Rechner-Zeile wie beim OPPO-Rechner: die Schrift wird mit der Länge stufenlos kleiner bis [minSize];
+ * reicht der Platz dann immer noch nicht, rutscht der Anfang nach links aus dem Bild – rechts steht immer
+ * das gerade Getippte. Nach links wischen zeigt den Anfang.
+ */
+@androidx.compose.runtime.Composable
+fun EndScrollText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: androidx.compose.ui.graphics.Color,
+    minSize: androidx.compose.ui.unit.TextUnit,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    typing: Boolean = false
+) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.fillMaxWidth(),
+        contentAlignment = androidx.compose.ui.Alignment.CenterEnd
+    ) {
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val maxPx = constraints.maxWidth
+        val full = remember(text, style) {
+            measurer.measure(text.ifEmpty { "0" }, style, softWrap = false, maxLines = 1).size.width
+        }
+        // stufenlos verkleinern, aber nie unter minSize
+        val k = if (full > maxPx && full > 0) maxPx.toFloat() / full * 0.98f else 1f
+        val size = (style.fontSize.value * k).coerceAtLeast(minSize.value).sp
+        val st = style.copy(fontSize = size)
+        val scroll = androidx.compose.foundation.rememberScrollState()
+        // nach jeder Eingabe ans Ende springen
+        androidx.compose.runtime.LaunchedEffect(text, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+        androidx.compose.foundation.layout.Row(
+            androidx.compose.ui.Modifier.horizontalScroll(scroll),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+        ) {
+            if (typing) TypingText(text, st, color)
+            else androidx.compose.material3.Text(text, style = st, color = color, maxLines = 1, softWrap = false)
+        }
+    }
 }
 
 /** Was die Rechner-Anzeige zeigt: vor „=“ Rechnung groß + Vorschau, danach Ergebnis groß + Rechnung darüber. */
@@ -322,10 +363,10 @@ fun CalcDisplay(
     ) { s ->
         androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
             if (s.done) {
-                androidx.compose.material3.Text(s.above, style = smallStyle, color = sub, maxLines = 1)
-                androidx.compose.material3.Text(s.big, style = bigStyle(s.big), color = ink, maxLines = 1)
+                EndScrollText(s.above, smallStyle, sub, (smallStyle.fontSize.value * 0.6f).sp)
+                EndScrollText(s.big, bigStyle(s.big), ink, (bigStyle(s.big).fontSize.value * 0.45f).sp)
             } else {
-                TypingText(s.big, bigStyle(s.big), if (s.big == "0") muted else ink)
+                EndScrollText(s.big, bigStyle(s.big), if (s.big == "0") muted else ink, (bigStyle(s.big).fontSize.value * 0.45f).sp, typing = true)
                 androidx.compose.animation.Crossfade(s.below, animationSpec = androidx.compose.animation.core.tween(160), label = "prev") { b ->
                     androidx.compose.material3.Text(b, style = smallStyle, color = sub, maxLines = 1)
                 }

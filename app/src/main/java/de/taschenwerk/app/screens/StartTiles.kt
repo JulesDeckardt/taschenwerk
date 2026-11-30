@@ -343,7 +343,7 @@ private fun Metric(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: 
 
 /** Wetter: links Symbol + Temperatur, darunter klein der Ort; rechts Höhe, Sonne, Taupunkt. Beide Hälften gleich breit. */
 @Composable
-private fun WeatherBlock(nav: Nav, store: Store, askLocation: () -> Unit) {
+private fun WeatherBlock(nav: Nav, store: Store, askLocation: () -> Unit, big: Int = 46) {
     val ctx = LocalContext.current
     val p = LocalPal.current
     val w = WeatherRepo.home
@@ -355,35 +355,37 @@ private fun WeatherBlock(nav: Nav, store: Store, askLocation: () -> Unit) {
             .clickable { nav.go(Tab.WETTER) }
     ) {
         Row(Modifier.height(IntrinsicSize.Min)) {
-            Column(
+            Box(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                contentAlignment = Alignment.Center
             ) {
-                Row(Modifier.heightIn(min = 46.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TwIcon(
-                        if (w != null) w.look.icon else Ic.cloudSun, size = 46.dp,
-                        tint = if (w != null) weatherTint(w.look.tint, w.day) else p.fill
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    FitText(
-                        if (w != null) "${w.temp.roundToInt()}°" else "–", p.ink,
-                        num(46.sp, FontWeight.SemiBold).copy(lineHeight = 46.sp), Modifier.weight(1f, fill = false), min = 24f
-                    )
-                }
-                Row(Modifier.heightIn(min = 22.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TwIcon(Ic.pin, size = 13.dp, tint = p.sub)
-                    Spacer(Modifier.width(4.dp))
-                    FitText(
-                        when {
-                            WeatherRepo.homeName.isNotBlank() -> WeatherRepo.homeName
-                            WeatherRepo.loading -> "Wird geladen …"
-                            else -> "–"
-                        },
-                        p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 10f
-                    )
+                // Ortszeile genau so breit wie Wolke + Temperatur: oben bündig mit „Höhe“, unten mit „Taupunkt“
+                WidthOfFirst(Modifier.fillMaxHeight()) {
+                    Row(Modifier.heightIn(min = big.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TwIcon(
+                            if (w != null) w.look.icon else Ic.cloudSun, size = big.dp,
+                            tint = if (w != null) weatherTint(w.look.tint, w.day) else p.fill
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        FitText(
+                            if (w != null) "${w.temp.roundToInt()}°" else "–", p.ink,
+                            num(big.sp, FontWeight.SemiBold).copy(lineHeight = big.sp), min = 20f
+                        )
+                    }
+                    Row(Modifier.heightIn(min = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TwIcon(Ic.pin, size = 13.dp, tint = p.sub)
+                        Spacer(Modifier.width(4.dp))
+                        FitText(
+                            when {
+                                WeatherRepo.homeName.isNotBlank() -> WeatherRepo.homeName
+                                WeatherRepo.loading -> "Wird geladen …"
+                                else -> "–"
+                            },
+                            p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 8f
+                        )
+                    }
                 }
             }
             Box(
@@ -413,6 +415,96 @@ private fun WeatherBlock(nav: Nav, store: Store, askLocation: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(WeatherRepo.error ?: "", color = p.sub, fontSize = 12.sp)
         }
+    }
+}
+
+/** Erstes Kind bestimmt die Breite, das zweite bekommt genau diese Breite; erstes oben, zweites unten. */
+@Composable
+private fun WidthOfFirst(modifier: Modifier, content: @Composable () -> Unit) {
+    val policy = remember {
+        object : androidx.compose.ui.layout.MeasurePolicy {
+            override fun androidx.compose.ui.layout.MeasureScope.measure(
+                measurables: List<androidx.compose.ui.layout.Measurable>, constraints: Constraints
+            ): androidx.compose.ui.layout.MeasureResult {
+                val first = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val second = measurables[1].measure(Constraints.fixedWidth(first.width))
+                val h = maxOf(constraints.minHeight, first.height + second.height)
+                return layout(first.width, h) { first.place(0, 0); second.place(0, h - second.height) }
+            }
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicHeight(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int
+            ) = measurables.sumOf { it.minIntrinsicHeight(width) }
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicHeight(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int
+            ) = measurables.sumOf { it.maxIntrinsicHeight(width) }
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int
+            ) = measurables[0].minIntrinsicWidth(height)
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int
+            ) = measurables[0].maxIntrinsicWidth(height)
+        }
+    }
+    Layout(content, modifier, policy)
+}
+
+/**
+ * Kopf-Kachel (12.5): oben „Mi 11. November“ (Wochentag gelb) und klein „KW 46 ⊕ Berlin 18:46“, rechts ⋮;
+ * Trennlinie; darunter das Wetter.
+ */
+@Composable
+fun HeadWeatherTile(nav: Nav, store: Store, askLocation: () -> Unit) {
+    val p = LocalPal.current
+    val now by rememberNow(1000)
+    val there = secondTime(store, ZonedDateTime.now())
+    val wd = now.format(DateTimeFormatter.ofPattern("EE", Locale.GERMAN)).removeSuffix(".")
+    val mon = now.format(DateTimeFormatter.ofPattern("MMMM", Locale.GERMAN))
+    val d0 = androidx.compose.ui.platform.LocalDensity.current
+    Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)) {
+        // Kopfzeile wächst mit der Systemschrift nur bis 115 %
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d0.density, d0.fontScale.coerceAtMost(1.15f))
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                var headSize by remember(wd, mon) { mutableStateOf(26f) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(color = p.accent)); append(wd); pop()
+                            append(" ${now.dayOfMonth}. $mon")
+                        },
+                        color = p.ink, fontSize = headSize.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                        // lange Monate (September) schrumpfen statt abgeschnitten zu werden
+                        onTextLayout = { r -> if (r.didOverflowWidth && headSize > 16f) headSize *= 0.94f }
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("KW ${now.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", color = p.sub, fontSize = 12.sp, maxLines = 1)
+                        Spacer(Modifier.width(6.dp))
+                        TwIcon(Ic.globe, tint = p.muted, size = 12.dp)
+                        Spacer(Modifier.width(6.dp))
+                        FitText(
+                            "${secondName(store)} ${two(there.hour)}:${two(there.minute)}", p.sub,
+                            androidx.compose.ui.text.TextStyle(fontSize = 12.sp), Modifier.weight(1f, fill = false), min = 9f
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .offset(x = 8.dp)
+                        .size(width = 36.dp, height = 44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { nav.overlay = Overlay.Settings },
+                    contentAlignment = Alignment.Center
+                ) { TwIcon(Ic.more, size = 20.dp, desc = "Einstellungen") }
+            }
+        }
+        BleedDivider(16.dp, 14.dp)
+        WeatherBlock(nav, store, askLocation, big = 38)
     }
 }
 
@@ -660,9 +752,14 @@ fun SecondCityPicker(store: Store) {
 fun QuickRow(nav: Nav, store: Store) {
     val ctx = LocalContext.current
     val tick = rememberLiveTick()
-    EqualPadRow(8.dp) {
-        HomeCfg.quick.forEach { id ->
-            QuickPill(quickDef(id), liveTime(id, tick), on = id == "torch" && Torch.on) { runQuick(id, nav, ctx, store) }
+    // 3 Knöpfe in einer Reihe oder 6 in zwei Reihen à 3
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HomeCfg.quick.take(HomeCfg.quickCount).chunked(3).forEach { row ->
+            EqualPadRow(8.dp) {
+                row.forEach { id ->
+                    QuickPill(quickDef(id), liveTime(id, tick), on = id == "torch" && Torch.on) { runQuick(id, nav, ctx, store) }
+                }
+            }
         }
     }
 }

@@ -221,16 +221,8 @@ fun CalcPage() {
             ) {
                 CalcDisplay(
                     CalcDisp(CalcState.justEval, above, big, below),
-                    bigStyle = { t ->
-                        num(
-                            when {
-                                t.length > 16 -> 34.sp
-                                t.length > 11 -> 44.sp
-                                t.length > 8 -> 54.sp
-                                else -> 64.sp
-                            }
-                        )
-                    },
+                    // Schrift schrumpft stufenlos mit der Länge (bis 29 sp), danach scrollt die Zeile – rechts bleibt das Getippte
+                    bigStyle = { num(64.sp) },
                     smallStyle = num(28.sp, FontWeight.Normal),
                     ink = p.ink, sub = p.sub, muted = p.muted
                 )

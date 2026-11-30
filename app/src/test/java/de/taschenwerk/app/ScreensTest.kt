@@ -81,8 +81,7 @@ class ScreensTest {
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    DateHeader(nav)
-                    WeatherTile(nav, store) {}
+                    de.taschenwerk.app.screens.HeadWeatherTile(nav, store) {}
                     TimeTile(nav, store)
                     de.taschenwerk.app.ui.Card { de.taschenwerk.app.screens.SecondCityPicker(store) }
                 }
@@ -206,6 +205,68 @@ class ScreensTest {
         }
         val dir = File("build/screens").apply { mkdirs() }
         File(dir, "notiz-lang-130.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun snap(name: String, scale: Float, content: @Composable () -> Unit) {
+        setup()
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
+                AppTheme(Scheme.GELB, 1) {
+                    val p = LocalPal.current
+                    Column(Modifier.width(360.dp).background(p.bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+                }
+            }
+        }
+        repeat(30) { rule.mainClock.advanceTimeByFrame() }
+        var bmp: Bitmap? = null
+        rule.runOnUiThread {
+            val v = rule.activity.findViewById<android.view.View>(android.R.id.content)
+            val b = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(b))
+            bmp = b
+        }
+        val dir = File("build/screens").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private val longExpr = "100+50+50+100+200+365+1200+45+88+19+250+75+310+42+999+12+7"
+
+    /** Großer Rechner mit sehr langer Rechnung */
+    @Test fun rechnerLang() {
+        de.taschenwerk.app.screens.CalcState.expr = longExpr
+        snap("rechner-lang-130", 1.3f) {
+            androidx.compose.foundation.layout.Box(Modifier.width(328.dp).height(760.dp)) { de.taschenwerk.app.screens.CalcPage() }
+        }
+        de.taschenwerk.app.screens.CalcState.expr = ""
+    }
+
+    /** Mini-Rechner (zu und offen) mit sehr langer Rechnung */
+    @Test fun miniRechnerLang() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = Store.get(ctx)
+        store.putBool("calcOpen", false)
+        de.taschenwerk.app.screens.CalcBridge.toCalc = longExpr
+        snap("minirechner-lang-130", 1.3f) { de.taschenwerk.app.screens.CalcTile() }
+    }
+
+    @Test fun miniRechnerLangOffen() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = Store.get(ctx)
+        store.putBool("calcOpen", true)
+        de.taschenwerk.app.screens.CalcBridge.toCalc = longExpr
+        snap("minirechner-offen-lang-130", 1.3f) { de.taschenwerk.app.screens.CalcTile() }
+        store.putBool("calcOpen", false)
+    }
+
+    /** Sechs Schnellzugriffe in zwei Reihen */
+    @Test fun sechsKnoepfe() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = Store.get(ctx)
+        store.putLong("homeQuickN", 6)
+        shot("start-6-knoepfe-150", 1.5f, NavCfg.MINI)
+        store.putLong("homeQuickN", 3)
     }
 
     @Test fun normal() = shot("start-schrift-100", 1.0f, NavCfg.MINI)

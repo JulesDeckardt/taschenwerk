@@ -85,9 +85,13 @@ object HomeCfg {
     val ALL_TILES = listOf("date", "weather", "alarm", "currency", "calc", "notes", "altitude", "breath")
     private val DEFAULT_ON = setOf("date", "weather", "alarm", "currency", "calc", "notes")
     val DEFAULT_QUICK = listOf("timer", "workout", "stopwatch")
+    /** Zweite Reihe bei 6 Schnellzugriffen */
+    val DEFAULT_QUICK2 = listOf("level", "torch", "compass")
 
     var tiles by mutableStateOf(ALL_TILES.map { it to (it in DEFAULT_ON) })
-    var quick by mutableStateOf(DEFAULT_QUICK)
+    /** Immer 6 Plätze; gezeigt werden [quickCount] (3 oder 6). */
+    var quick by mutableStateOf(DEFAULT_QUICK + DEFAULT_QUICK2)
+    var quickCount by mutableIntStateOf(3)
     /** Timer, Intervall, Stoppuhr in der Uhr-Kachel zeigen */
     var quickOn by mutableStateOf(true)
     var timerMin by mutableIntStateOf(60)
@@ -115,14 +119,19 @@ object HomeCfg {
             tiles = t
         }
         // Ab 9.0 drei Schnellzugriffe; ältere Belegungen mit vier Plätzen werden ersetzt
-        store.getString("homeQuick3")?.split(",")?.takeIf { it.size == 3 }?.let { quick = it.map { q -> if (q == "timerX") "timer" else q } }
+        val six = store.getString("homeQuick6")?.split(",")?.takeIf { it.size == 6 }
+        val three = store.getString("homeQuick3")?.split(",")?.takeIf { it.size == 3 }
+        quick = (six ?: ((three ?: DEFAULT_QUICK) + DEFAULT_QUICK2)).map { q -> if (q == "timerX") "timer" else q }
+        quickCount = if (store.getLong("homeQuickN", 3L) == 6L) 6 else 3
         timerMin = store.getLong("homeTimerMin", 60L).toInt()
         quickOn = store.getBool("homeQuickOn", true)
     }
 
     fun save(store: Store) {
         store.putString("homeTiles", tiles.joinToString(",") { "${it.first}:${if (it.second) 1 else 0}" })
-        store.putString("homeQuick3", quick.joinToString(","))
+        store.putString("homeQuick6", quick.joinToString(","))
+        store.putString("homeQuick3", quick.take(3).joinToString(","))
+        store.putLong("homeQuickN", quickCount.toLong())
         store.putBool("homeQuickOn", quickOn)
         store.putLong("homeTimerMin", timerMin.toLong())
     }
@@ -412,25 +421,33 @@ fun HomeSettingsPage(onBack: () -> Unit) {
 
             SettingLabel("Zeit-Kachel")
             Card(padding = PaddingValues(12.dp)) {
-                RowItem("Timer, Intervall, Stoppuhr zeigen", trailing = {
+                RowItem("Schnellzugriffe zeigen", trailing = {
                     Toggle(HomeCfg.quickOn) { HomeCfg.quickOn = it; HomeCfg.save(store) }
                 })
-                Text("in der Zeit-Kachel unter den Uhrzeiten", color = p.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
-                if (HomeCfg.quickOn) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HomeCfg.quick.forEachIndexed { i, id ->
-                        val d = quickDef(id)
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(p.track.copy(alpha = 0.55f))
-                                .clickable { slot = i }
-                                .padding(vertical = 9.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            QuickBadge(d, 30.dp)
-                            Spacer(Modifier.height(5.dp))
-                            Text(d.label, color = p.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("in der Wecker-Kachel – 3 Knöpfe oder 6 in zwei Reihen", color = p.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                if (HomeCfg.quickOn) {
+                    Segmented(listOf("3 Knöpfe", "6 Knöpfe"), if (HomeCfg.quickCount == 6) 1 else 0, { HomeCfg.quickCount = if (it == 1) 6 else 3; HomeCfg.save(store) })
+                    Spacer(Modifier.height(10.dp))
+                    HomeCfg.quick.take(HomeCfg.quickCount).chunked(3).forEachIndexed { r, row ->
+                        if (r > 0) Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEachIndexed { j, id ->
+                                val i = r * 3 + j
+                                val d = quickDef(id)
+                                Column(
+                                    Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(p.track.copy(alpha = 0.55f))
+                                        .clickable { slot = i }
+                                        .padding(vertical = 9.dp, horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    QuickBadge(d, 30.dp)
+                                    Spacer(Modifier.height(5.dp))
+                                    FitText(d.label, p.ink, androidx.compose.ui.text.TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), min = 8f)
+                                }
+                            }
                         }
                     }
                 }
