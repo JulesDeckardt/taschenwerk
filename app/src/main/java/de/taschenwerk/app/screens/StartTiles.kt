@@ -752,20 +752,60 @@ fun SecondCityPicker(store: Store) {
 fun QuickRow(nav: Nav, store: Store) {
     val ctx = LocalContext.current
     val tick = rememberLiveTick()
-    // 3 Knöpfe in einer Reihe oder 6 in zwei Reihen à 3
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HomeCfg.quick.take(HomeCfg.quickCount).chunked(3).forEach { row ->
-            EqualPadRow(8.dp) {
-                row.forEach { id ->
-                    QuickPill(quickDef(id), liveTime(id, tick), on = id == "torch" && Torch.on) { runQuick(id, nav, ctx, store) }
+    val ids = HomeCfg.quick.take(HomeCfg.quickCount)
+    if (ids.size <= 3) {
+        EqualPadRow(8.dp) {
+            ids.forEach { id -> QuickPill(quickDef(id), liveTime(id, tick), on = id == "torch" && Torch.on) { runQuick(id, nav, ctx, store) } }
+        }
+    } else {
+        // 6 Knöpfe in zwei Reihen: Spalten bündig übereinander, Schrift wächst nur bis 115 %, damit alles hineinpasst
+        val d0 = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d0.density, d0.fontScale.coerceAtMost(1.15f))
+        ) {
+            QuickGrid(8.dp) {
+                ids.forEach { id ->
+                    QuickPill(quickDef(id), liveTime(id, tick), on = id == "torch" && Torch.on, pad = 9.dp) { runQuick(id, nav, ctx, store) }
                 }
             }
         }
     }
 }
 
+/** Zwei Reihen à 3: jede Spalte so breit wie ihr breitester Knopf, Restplatz gleichmäßig verteilt. */
 @Composable
-private fun QuickPill(q: QuickDef, time: String?, on: Boolean, onClick: () -> Unit) {
+private fun QuickGrid(gap: Dp, content: @Composable () -> Unit) {
+    Layout(content) { ms, c ->
+        val g = gap.roundToPx()
+        val cols = 3
+        val rows = (ms.size + cols - 1) / cols
+        val natural = IntArray(cols)
+        ms.forEachIndexed { i, m -> natural[i % cols] = maxOf(natural[i % cols], m.maxIntrinsicWidth(10_000)) }
+        val avail = c.maxWidth - g * (cols - 1)
+        val sum = natural.sum()
+        val widths = if (sum <= avail) {
+            val extra = (avail - sum) / cols
+            IntArray(cols) { i -> natural[i] + extra + if (i == cols - 1) (avail - sum) - extra * cols else 0 }
+        } else IntArray(cols) { i -> (natural[i].toLong() * avail / sum).toInt() }
+        val ps = ms.mapIndexed { i, m -> m.measure(Constraints.fixedWidth(widths[i % cols].coerceAtLeast(0))) }
+        val rowH = IntArray(rows) { r -> ps.drop(r * cols).take(cols).maxOf { it.height } }
+        val h = rowH.sum() + g * (rows - 1)
+        layout(c.maxWidth, h) {
+            var y = 0
+            for (r in 0 until rows) {
+                var x = 0
+                for (j in 0 until cols) {
+                    val p = ps.getOrNull(r * cols + j) ?: break
+                    p.place(x, y + (rowH[r] - p.height) / 2); x += widths[j] + g
+                }
+                y += rowH[r] + g
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickPill(q: QuickDef, time: String?, on: Boolean, pad: Dp = 12.dp, onClick: () -> Unit) {
     val p = LocalPal.current
     val strong = time != null || on
     Row(
@@ -774,7 +814,7 @@ private fun QuickPill(q: QuickDef, time: String?, on: Boolean, onClick: () -> Un
             .clip(RoundedCornerShape(14.dp))
             .background(if (strong) p.fill else p.fill.copy(alpha = if (p.dark) 0.22f else 0.42f))
             .clickable { onClick() }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = pad),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -786,7 +826,7 @@ private fun QuickPill(q: QuickDef, time: String?, on: Boolean, onClick: () -> Un
         FitText(
             time ?: q.label, tint,
             if (time != null) num(14.5.sp, FontWeight.Bold) else androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-            Modifier.weight(1f, fill = false), min = 8f
+            Modifier.weight(1f, fill = false), min = 7f
         )
     }
 }
