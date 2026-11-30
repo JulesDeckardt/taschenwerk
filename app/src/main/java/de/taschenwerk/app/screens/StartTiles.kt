@@ -336,7 +336,7 @@ private fun Metric(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: 
         if (unit.isNotEmpty()) {
             Spacer(Modifier.width(5.dp))
             // Einheit schrumpft bei Platzmangel, statt abgeschnitten zu werden
-            FitText(unit, p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 8f)
+            FitText(unit, p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 7f)
         }
     }
 }
@@ -383,7 +383,7 @@ private fun WeatherBlock(nav: Nav, store: Store, askLocation: () -> Unit, big: I
                                 WeatherRepo.loading -> "Wird geladen …"
                                 else -> "–"
                             },
-                            p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 8f
+                            p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 7f
                         )
                     }
                 }

@@ -264,9 +264,10 @@ class ScreensTest {
     @Test fun sechsKnoepfe() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val store = Store.get(ctx)
-        store.putLong("homeQuickN", 6)
+        HomeCfg.load(store)
+        HomeCfg.quickCount = 6
         shot("start-6-knoepfe-150", 1.5f, NavCfg.MINI)
-        store.putLong("homeQuickN", 3)
+        HomeCfg.quickCount = 3
     }
 
     @Test fun normal() = shot("start-schrift-100", 1.0f, NavCfg.MINI)
