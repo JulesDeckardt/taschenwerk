@@ -763,9 +763,11 @@ fun QuickRow(nav: Nav, store: Store) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d0.density, d0.fontScale.coerceAtMost(1.15f))
         ) {
+            // gemeinsame Schriftgröße: alle sechs Beschriftungen schrumpfen zusammen, bis jede passt
+            val shared = remember(ids) { mutableStateOf(13f) }
             QuickGrid(8.dp) {
                 ids.forEach { id ->
-                    QuickPill(quickDef(id), liveTime(id, tick), on = id == "torch" && Torch.on, pad = 9.dp) { runQuick(id, nav, ctx, store) }
+                    QuickPill(quickDef(id), liveTime(id, tick), on = id == "torch" && Torch.on, pad = 9.dp, shared = shared) { runQuick(id, nav, ctx, store) }
                 }
             }
         }
@@ -805,7 +807,10 @@ private fun QuickGrid(gap: Dp, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun QuickPill(q: QuickDef, time: String?, on: Boolean, pad: Dp = 12.dp, onClick: () -> Unit) {
+private fun QuickPill(
+    q: QuickDef, time: String?, on: Boolean, pad: Dp = 12.dp,
+    shared: androidx.compose.runtime.MutableState<Float>? = null, onClick: () -> Unit
+) {
     val p = LocalPal.current
     val strong = time != null || on
     Row(
@@ -823,7 +828,15 @@ private fun QuickPill(q: QuickDef, time: String?, on: Boolean, pad: Dp = 12.dp, 
         else Text(q.badge ?: "", style = num(13.sp, FontWeight.Bold), color = tint)
         Spacer(Modifier.width(5.dp))
         // schrumpft bei Platzmangel, statt abgeschnitten zu werden
-        FitText(
+        if (shared != null && time == null) {
+            val atMin = shared.value <= 7f
+            Text(
+                q.label, color = tint, fontSize = shared.value.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                softWrap = atMin, overflow = if (atMin) TextOverflow.Ellipsis else TextOverflow.Clip,
+                modifier = Modifier.weight(1f, fill = false),
+                onTextLayout = { r -> if (r.didOverflowWidth && shared.value > 7f) shared.value = (shared.value * 0.94f).coerceAtLeast(7f) }
+            )
+        } else FitText(
             time ?: q.label, tint,
             if (time != null) num(14.5.sp, FontWeight.Bold) else androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold),
             Modifier.weight(1f, fill = false), min = 7f
