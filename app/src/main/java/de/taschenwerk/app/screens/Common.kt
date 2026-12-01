@@ -274,21 +274,9 @@ fun TypingText(
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
     maxLines: Int = 1
 ) {
-    val shown = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(text) }
-    val grow = text.length > shown.value.length && text.startsWith(shown.value)
-    val added = if (grow) text.length - shown.value.length else 0
-    val a = androidx.compose.runtime.remember(text) { androidx.compose.animation.core.Animatable(if (grow) 0f else 1f) }
-    val n = androidx.compose.runtime.remember(text) { added }
-    androidx.compose.runtime.LaunchedEffect(text) {
-        shown.value = text
-        a.animateTo(1f, androidx.compose.animation.core.tween(200))
-    }
+    // Ziffern erscheinen sofort voll sichtbar – kein Einblenden, damit beim schnellen Tippen nichts halb durchsichtig ist
     androidx.compose.material3.Text(
-        androidx.compose.ui.text.buildAnnotatedString {
-            val k = if (a.value < 1f) n.coerceAtMost(text.length) else 0
-            append(text.dropLast(k))
-            if (k > 0) { pushStyle(androidx.compose.ui.text.SpanStyle(color = color.copy(alpha = a.value))); append(text.takeLast(k)); pop() }
-        },
+        text,
         style = style, color = color, maxLines = maxLines, modifier = modifier, softWrap = false,
         textAlign = androidx.compose.ui.text.style.TextAlign.End
     )
@@ -352,7 +340,9 @@ fun CalcDisplay(
         targetState = d,
         contentKey = { it.done },
         transitionSpec = {
-            (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(280)) { it / 3 } +
+            // nur beim „=“ animieren; tippt man danach weiter, erscheint die neue Eingabe sofort
+            if (!targetState.done) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+            else (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(280)) { it / 3 } +
                 androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280))) togetherWith
                 (androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(220)) { -it / 3 } +
                     androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)))
@@ -367,9 +357,8 @@ fun CalcDisplay(
                 EndScrollText(s.big, bigStyle(s.big), ink, (bigStyle(s.big).fontSize.value * 0.45f).sp)
             } else {
                 EndScrollText(s.big, bigStyle(s.big), if (s.big == "0") muted else ink, (bigStyle(s.big).fontSize.value * 0.45f).sp, typing = true)
-                androidx.compose.animation.Crossfade(s.below, animationSpec = androidx.compose.animation.core.tween(160), label = "prev") { b ->
-                    androidx.compose.material3.Text(b, style = smallStyle, color = sub, maxLines = 1)
-                }
+                // Zwischensumme wechselt sofort, ohne Überblenden
+                androidx.compose.material3.Text(s.below, style = smallStyle, color = sub, maxLines = 1)
             }
         }
     }

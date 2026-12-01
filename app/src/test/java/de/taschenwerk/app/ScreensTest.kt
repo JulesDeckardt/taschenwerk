@@ -280,6 +280,37 @@ class ScreensTest {
         de.taschenwerk.app.screens.CalcState.expr = ""
     }
 
+    /** Mitten im Tippen (3 Bilder nach der neuen Ziffer): alles muss voll sichtbar sein, nichts halb durchsichtig */
+    @Test fun rechnerMittenImTippen() {
+        setup()
+        de.taschenwerk.app.screens.CalcState.expr = "50+100+1"
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, 1.3f)) {
+                AppTheme(Scheme.GELB, 1) {
+                    val p = LocalPal.current
+                    androidx.compose.foundation.layout.Box(Modifier.width(360.dp).height(760.dp).background(p.bg).padding(16.dp)) {
+                        de.taschenwerk.app.screens.CalcPage()
+                    }
+                }
+            }
+        }
+        repeat(30) { rule.mainClock.advanceTimeByFrame() }
+        rule.runOnUiThread { de.taschenwerk.app.screens.CalcState.expr = "50+100+12" }
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        var bmp: Bitmap? = null
+        rule.runOnUiThread {
+            val v = rule.activity.findViewById<android.view.View>(android.R.id.content)
+            val b = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(b))
+            bmp = b
+        }
+        val dir = File("build/screens").apply { mkdirs() }
+        File(dir, "rechner-mitten-im-tippen-130.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        de.taschenwerk.app.screens.CalcState.expr = ""
+    }
+
     /** Mini-Rechner direkt nach „+“ */
     @Test fun miniRechnerNachPlus() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
