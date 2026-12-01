@@ -297,7 +297,7 @@ class ScreensTest {
             }
         }
         repeat(30) { rule.mainClock.advanceTimeByFrame() }
-        rule.runOnUiThread { de.taschenwerk.app.screens.CalcState.expr = "50+100+12" }
+        rule.runOnUiThread { de.taschenwerk.app.screens.CalcState.expr = "50+100+12"; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
         var bmp: Bitmap? = null
         rule.runOnUiThread {
