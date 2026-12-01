@@ -260,6 +260,35 @@ class ScreensTest {
         store.putBool("calcOpen", false)
     }
 
+    /** Zwischensumme nach jeder Taste: 50+100 → 150, „+“ → 150 bleibt, 1 → 151, 2 → 162, 0 → 270 */
+    @Test fun zwischensumme() {
+        val steps = listOf("50+100" to 150.0, "50+100+" to 150.0, "50+100+1" to 151.0, "50+100+12" to 162.0, "50+100+120" to 270.0,
+            "50+100×" to 150.0, "50+100+(" to 150.0)
+        for ((e, want) in steps) {
+            val v = de.taschenwerk.app.util.Expr.tryEval(de.taschenwerk.app.screens.previewSource(e).replace('−', '-'), true)
+            org.junit.Assert.assertEquals("Zwischensumme für $e", want, v!!, 1e-9)
+        }
+        org.junit.Assert.assertEquals("100", de.taschenwerk.app.screens.previewSource("100+"))
+    }
+
+    /** Großer Rechner direkt nach „+“: Zwischensumme muss stehen */
+    @Test fun rechnerNachPlus() {
+        de.taschenwerk.app.screens.CalcState.expr = "50+100+"
+        snap("rechner-nach-plus-130", 1.3f) {
+            androidx.compose.foundation.layout.Box(Modifier.width(328.dp).height(760.dp)) { de.taschenwerk.app.screens.CalcPage() }
+        }
+        de.taschenwerk.app.screens.CalcState.expr = ""
+    }
+
+    /** Mini-Rechner direkt nach „+“ */
+    @Test fun miniRechnerNachPlus() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        Store.get(ctx).putBool("calcOpen", true)
+        de.taschenwerk.app.screens.CalcBridge.toCalc = "50+100+"
+        snap("minirechner-nach-plus-130", 1.3f) { de.taschenwerk.app.screens.CalcTile() }
+        Store.get(ctx).putBool("calcOpen", false)
+    }
+
     /** Sechs Schnellzugriffe in zwei Reihen */
     @Test fun sechsKnoepfe() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()

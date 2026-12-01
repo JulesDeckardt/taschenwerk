@@ -160,14 +160,30 @@ private fun press(k: String) {
     }
 }
 
+/** Rechnung ohne unfertiges Ende („50+100+“ → „50+100“, „50+sin(“ → „50“), damit die Zwischensumme stehen bleibt. */
+fun previewSource(e: String): String {
+    var s = e.trimEnd()
+    while (s.isNotEmpty()) {
+        val c = s.last()
+        s = when {
+            c == '(' -> s.dropLast(1).trimEnd { it.isLetter() }.trimEnd()
+            c in OPS || c == '√' || c == ',' || c == '.' -> s.dropLast(1).trimEnd()
+            else -> break
+        }
+    }
+    return s
+}
+
 @Composable
 fun CalcPage() {
     val p = LocalPal.current
     val e = CalcState.expr
     // Wie gewohnt: beim Tippen die Rechnung groß, das Ergebnis klein und grau darunter;
     // nach „=“ das Ergebnis groß, die Rechnung klein darüber.
-    val hasOp = e.drop(1).any { it in OPS || it == '%' || it == '(' || it == '!' } || e.any { it.isLetter() || it == '√' || it == 'π' }
-    val preview = if (e.isNotEmpty() && !CalcState.justEval && hasOp) Expr.tryEval(e.replace('−', '-'), CalcState.deg) else null
+    // Zwischensumme bleibt stehen: ein Rechenzeichen / eine offene Klammer am Ende wird für die Vorschau weggelassen
+    val src = previewSource(e)
+    val hasOp = src.drop(1).any { it in OPS || it == '%' || it == '(' || it == '!' } || src.any { it.isLetter() || it == '√' || it == 'π' }
+    val preview = if (src.isNotEmpty() && !CalcState.justEval && hasOp) Expr.tryEval(src.replace('−', '-'), CalcState.deg) else null
     val big = when {
         e.isEmpty() -> "0"
         CalcState.justEval -> parseNum(e.replace('−', '-'))?.let { fmt(it, 10) } ?: e

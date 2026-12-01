@@ -155,8 +155,10 @@ fun CalcTile(onOpen: (() -> Unit)? = null) {
     }
 
     val expr = field.text
-    val hasOp = expr.drop(1).any { it in OPS || it == '%' }
-    val preview = if (!justEval && hasOp) calcEval(expr) else null
+    // Zwischensumme bleibt stehen, auch direkt nach + − × ÷
+    val src = previewSource(expr)
+    val hasOp = src.drop(1).any { it in OPS || it == '%' }
+    val preview = if (!justEval && hasOp) calcEval(src) else null
     val current = if (justEval) calcEval(expr) else preview ?: calcEval(expr)
 
     // Summe aus der Notiz übernehmen
