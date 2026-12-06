@@ -320,6 +320,29 @@ class ScreensTest {
         Store.get(ctx).putBool("calcOpen", false)
     }
 
+    /** Ganze Startseite untereinander (für Entwürfe): Kopf, Wecker, Währung, Rechner, Notiz */
+    @Test fun startseiteVoll() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = Store.get(ctx)
+        store.putBool("calcOpen", false)
+        store.putBool("notesOpen", false)
+        de.taschenwerk.app.screens.Notes.items = listOf(
+            de.taschenwerk.app.screens.NoteItem(1, "Milch 25", false),
+            de.taschenwerk.app.screens.NoteItem(2, "Tortillas 30", false),
+            de.taschenwerk.app.screens.NoteItem(3, "Brot 18,50", true)
+        )
+        snap("startseite-voll-100", 1.0f) {
+            val nav = Nav()
+            if (store.alarms.isEmpty()) store.upsertAlarm(Alarm(1, 7, 40, 0, true))
+            HomeCfg.load(store)
+            de.taschenwerk.app.screens.HeadWeatherTile(nav, store) {}
+            TimeTile(nav, store)
+            de.taschenwerk.app.screens.CurrencyCard(store, endPad = 16.dp)
+            de.taschenwerk.app.screens.CalcTile()
+            de.taschenwerk.app.screens.NotesTile()
+        }
+    }
+
     /** Sechs Schnellzugriffe in zwei Reihen */
     @Test fun sechsKnoepfe() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
