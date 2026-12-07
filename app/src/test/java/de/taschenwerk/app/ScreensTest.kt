@@ -343,6 +343,53 @@ class ScreensTest {
         }
     }
 
+    /** OnePlus 9 (412 dp breit): echte Kacheln + untere Bereichs-Leiste, für Entwürfe */
+    @Test
+    @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xxhdpi")
+    fun startseiteOp9() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = Store.get(ctx)
+        store.putBool("calcOpen", false)
+        store.putBool("notesOpen", false)
+        de.taschenwerk.app.screens.Notes.items = listOf(
+            de.taschenwerk.app.screens.NoteItem(1, "Milch 25", false),
+            de.taschenwerk.app.screens.NoteItem(2, "Tortillas 30", false),
+            de.taschenwerk.app.screens.NoteItem(3, "Brot 18,50", true)
+        )
+        setup()
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            AppTheme(Scheme.GELB, 1) {
+                val p = LocalPal.current
+                val nav = Nav()
+                if (store.alarms.isEmpty()) store.upsertAlarm(Alarm(1, 7, 40, 0, true))
+                HomeCfg.load(store)
+                NavCfg.load(store)
+                Column(Modifier.width(412.dp).background(p.bg)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        de.taschenwerk.app.screens.HeadWeatherTile(nav, store) {}
+                        TimeTile(nav, store)
+                        de.taschenwerk.app.screens.CurrencyCard(store, endPad = 16.dp)
+                        de.taschenwerk.app.screens.CalcTile()
+                        de.taschenwerk.app.screens.NotesTile()
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(40.dp))
+                    de.taschenwerk.app.NavBar(Tab.START) {}
+                }
+            }
+        }
+        repeat(30) { rule.mainClock.advanceTimeByFrame() }
+        var bmp: Bitmap? = null
+        rule.runOnUiThread {
+            val v = rule.activity.findViewById<android.view.View>(android.R.id.content)
+            val b = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(b))
+            bmp = b
+        }
+        val dir = File("build/screens").apply { mkdirs() }
+        File(dir, "startseite-op9.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     /** Sechs Schnellzugriffe in zwei Reihen */
     @Test fun sechsKnoepfe() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
