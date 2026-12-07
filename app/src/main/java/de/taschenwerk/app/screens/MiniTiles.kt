@@ -38,8 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -247,16 +247,14 @@ fun CalcTile(onOpen: (() -> Unit)? = null, keyH: Dp = 40.dp) {
                         Modifier
                             .weight(1f)
                             // links weich ausblenden, wenn der Anfang einer langen Rechnung aus dem Bild rutscht
-                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                            .clipToBounds()
                             .drawWithContent {
                                 drawContent()
+                                // Kachelfarbe über den linken Rand legen: der Anfang blendet weich aus
                                 val fade = 18.dp.toPx()
                                 drawRect(
-                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                        listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade
-                                    ),
-                                    size = androidx.compose.ui.geometry.Size(fade, size.height),
-                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.card, p.card.copy(alpha = 0f)), startX = 0f, endX = fade),
+                                    size = androidx.compose.ui.geometry.Size(fade, size.height)
                                 )
                             },
                         contentAlignment = Alignment.CenterEnd
