@@ -406,6 +406,7 @@ class ScreensTest {
         HomeCfg.load(store)
         NavCfg.load(store)
         NavCfg.mode = NavCfg.TABS
+        de.taschenwerk.app.screens.CalcBridge.toCalc = "50+100+12"
         setup()
         rule.mainClock.autoAdvance = false
         rule.setContent {

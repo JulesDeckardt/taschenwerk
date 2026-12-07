@@ -508,8 +508,8 @@ fun HeadWeatherTile(nav: Nav, store: Store, askLocation: () -> Unit) {
                         }
                     }
                     // Zeile 2: KW + zweite Stadt links, Ort rechts (bündig unter dem „°“)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
                             Text("KW ${now.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", color = p.sub, fontSize = 12.sp, maxLines = 1, softWrap = false)
                             Spacer(Modifier.width(5.dp))
                             TwIcon(Ic.globe, tint = p.muted, size = 12.dp)
@@ -589,7 +589,7 @@ private fun InlineMetric(
     Row(m, verticalAlignment = Alignment.CenterVertically) {
         TwIcon(icon, size = 14.dp, tint = tint)
         Spacer(Modifier.width(5.dp))
-        FitText(value, p.ink, num(13.sp, FontWeight.SemiBold), Modifier.weight(1f, fill = false), min = 8f)
+        FitText(value, p.ink, num(13.sp, FontWeight.SemiBold), min = 8f)
         if (unit.isNotEmpty()) {
             Spacer(Modifier.width(4.dp))
             FitText(unit, p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 7f)

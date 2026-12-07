@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
@@ -217,29 +218,33 @@ fun CalcTile(onOpen: (() -> Unit)? = null, keyH: Dp = 40.dp) {
     Box {
         Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
             // Anzeige: links „→ MXN“ + Zwischensumme (grau), rechts die Rechnung – rechts bleibt immer das Getippte sichtbar
-            Row(
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 40.dp)
                     .padding(start = 2.dp, end = if (onOpen != null) 22.dp else 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                contentAlignment = Alignment.CenterStart
             ) {
-                Row(Modifier.weight(0.45f, fill = false), verticalAlignment = Alignment.CenterVertically) {
-                    if (current != null) {
-                        SmallChip("→ ${store.mainCur}") { CalcBridge.push = fmt(current, 2) }
-                        Spacer(Modifier.width(8.dp))
+                val leftMax = maxWidth * 0.45f
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.widthIn(max = leftMax), verticalAlignment = Alignment.CenterVertically) {
+                        if (current != null) {
+                            SmallChip("→ ${store.mainCur}") { CalcBridge.push = fmt(current, 2) }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        val small = when {
+                            justEval && lastExpr.isNotEmpty() -> "$lastExpr ="
+                            preview != null -> fmt(preview, 8)
+                            else -> ""
+                        }
+                        Text(small, color = p.sub, style = num(15.sp, FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    val small = when {
-                        justEval && lastExpr.isNotEmpty() -> "$lastExpr ="
-                        preview != null -> fmt(preview, 8)
-                        else -> ""
+                    Spacer(Modifier.width(8.dp))
+                    // rechts die Rechnung, rechtsbündig bis an den Rand
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        if (expr.isEmpty()) Text("0", color = p.muted, style = num(24.sp, FontWeight.SemiBold), maxLines = 1)
+                        else EndScrollText(expr, num(24.sp, FontWeight.SemiBold), p.ink, 16.sp, typing = true)
                     }
-                    Text(small, color = p.sub, style = num(15.sp, FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (expr.isEmpty()) Text("0", color = p.muted, style = num(24.sp, FontWeight.SemiBold), maxLines = 1)
-                    else EndScrollText(expr, num(24.sp, FontWeight.SemiBold), p.ink, 16.sp, typing = true)
                 }
             }
             Spacer(Modifier.height(8.dp))
