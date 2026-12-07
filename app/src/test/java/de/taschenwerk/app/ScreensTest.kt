@@ -390,6 +390,54 @@ class ScreensTest {
         File(dir, "startseite-op9.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Echte Startseite auf dem OnePlus 9: 412 × 915 dp, minus Statusleiste (32) und Gesten-Leiste (24), mit Bereichs-Leiste */
+    private fun op9(name: String, scale: Float, navH: Int = 24) {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        val store = Store.get(app)
+        store.putBool("askedLoc", true)
+        store.putBool("notesOpen", false)
+        de.taschenwerk.app.screens.Notes.items = listOf(
+            de.taschenwerk.app.screens.NoteItem(1, "Milch 25", false),
+            de.taschenwerk.app.screens.NoteItem(2, "Tortillas 30", false),
+            de.taschenwerk.app.screens.NoteItem(3, "Brot 18,50", true)
+        )
+        if (store.alarms.isEmpty()) store.upsertAlarm(Alarm(1, 7, 40, 0, true))
+        HomeCfg.load(store)
+        NavCfg.load(store)
+        NavCfg.mode = NavCfg.TABS
+        setup()
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
+                AppTheme(Scheme.GELB, 1) {
+                    val p = LocalPal.current
+                    Column(Modifier.width(412.dp).height((915 - 32 - navH).dp).background(p.bg)) {
+                        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { de.taschenwerk.app.screens.StartScreen(Nav()) }
+                        de.taschenwerk.app.NavBar(Tab.START) {}
+                    }
+                }
+            }
+        }
+        repeat(60) { rule.mainClock.advanceTimeByFrame() }
+        var bmp: Bitmap? = null
+        rule.runOnUiThread {
+            val v = rule.activity.findViewById<android.view.View>(android.R.id.content)
+            val b = Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(b))
+            bmp = b
+        }
+        val dir = File("build/screens").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(dir, "$name.txt").writeText("Tastenhöhe ${store.getLong("calcKeyDp", -1)} dp\n")
+        NavCfg.mode = NavCfg.MINI
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xxhdpi") fun op9Normal() = op9("op9-schrift-100", 1.0f)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xxhdpi") fun op9Gross() = op9("op9-schrift-130", 1.3f)
+    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xxhdpi") fun op9Tasten() = op9("op9-3-tasten-100", 1.0f, navH = 48)
+
     /** Sechs Schnellzugriffe in zwei Reihen */
     @Test fun sechsKnoepfe() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()

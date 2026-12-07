@@ -30,6 +30,7 @@ jobs:
           mkdir -p /tmp/out
           cp shots.log /tmp/out/ || true
           cp app/build/screens/*.png /tmp/out/ 2>/dev/null || true
+          cp app/build/screens/*.txt /tmp/out/ 2>/dev/null || true
           cp -r app/build/reports/tests /tmp/out/reports 2>/dev/null || true
           git config user.name ci
           git config user.email ci@users.noreply.github.com

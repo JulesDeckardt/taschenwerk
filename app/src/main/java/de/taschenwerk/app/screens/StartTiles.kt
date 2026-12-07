@@ -453,58 +453,147 @@ private fun WidthOfFirst(modifier: Modifier, content: @Composable () -> Unit) {
 }
 
 /**
- * Kopf-Kachel (12.5): oben „Mi 11. November“ (Wochentag gelb) und klein „KW 46 ⊕ Berlin 18:46“, rechts ⋮;
- * Trennlinie; darunter das Wetter.
+ * Kopf-Kachel (14.0, Entwurf „F“): links „So 6. Dezember“ (Wochentag gelb) und darunter „KW 49 ⊕ Berlin 02:27“,
+ * rechts Wetter-Symbol + Temperatur und darunter der Ort (rechtsbündig unter dem „°“), ⋮ ganz rechts;
+ * Trennlinie; darunter Höhe · Sonne · Taupunkt in einer Reihe.
  */
 @Composable
 fun HeadWeatherTile(nav: Nav, store: Store, askLocation: () -> Unit) {
+    val ctx = LocalContext.current
     val p = LocalPal.current
     val now by rememberNow(1000)
     val there = secondTime(store, ZonedDateTime.now())
     val wd = now.format(DateTimeFormatter.ofPattern("EE", Locale.GERMAN)).removeSuffix(".")
     val mon = now.format(DateTimeFormatter.ofPattern("MMMM", Locale.GERMAN))
+    val w = WeatherRepo.home
+    val alt = rememberHomeAltitude(store)
     val d0 = androidx.compose.ui.platform.LocalDensity.current
-    Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)) {
-        // Kopfzeile wächst mit der Systemschrift nur bis 115 %
+    Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 12.dp)) {
+        // Kopf wächst mit der Systemschrift nur bis 115 %, damit alles in einer Zeile bleibt
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d0.density, d0.fontScale.coerceAtMost(1.15f))
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                var headSize by remember(wd, mon) { mutableStateOf(26f) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        androidx.compose.ui.text.buildAnnotatedString {
-                            pushStyle(androidx.compose.ui.text.SpanStyle(color = p.accent)); append(wd); pop()
-                            append(" ${now.dayOfMonth}. $mon")
-                        },
-                        color = p.ink, fontSize = headSize.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp,
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                        // lange Monate (September) schrumpfen statt abgeschnitten zu werden
-                        onTextLayout = { r -> if (r.didOverflowWidth && headSize > 16f) headSize *= 0.94f }
-                    )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Zeile 1: Datum links, Symbol + Temperatur rechts
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("KW ${now.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", color = p.sub, fontSize = 12.sp, maxLines = 1)
-                        Spacer(Modifier.width(6.dp))
-                        TwIcon(Ic.globe, tint = p.muted, size = 12.dp)
-                        Spacer(Modifier.width(6.dp))
-                        FitText(
-                            "${secondName(store)} ${two(there.hour)}:${two(there.minute)}", p.sub,
-                            androidx.compose.ui.text.TextStyle(fontSize = 12.sp), Modifier.weight(1f, fill = false), min = 9f
+                        var headSize by remember(wd, mon) { mutableStateOf(22f) }
+                        Text(
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = p.accent)); append(wd); pop()
+                                append(" ${now.dayOfMonth}. $mon")
+                            },
+                            color = p.ink, fontSize = headSize.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp,
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                            modifier = Modifier.weight(1f),
+                            // lange Monate (September) schrumpfen statt abgeschnitten zu werden
+                            onTextLayout = { r -> if (r.didOverflowWidth && headSize > 14f) headSize *= 0.95f }
                         )
+                        Spacer(Modifier.width(8.dp))
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { nav.go(Tab.WETTER) },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TwIcon(
+                                if (w != null) w.look.icon else Ic.cloudSun, size = 30.dp,
+                                tint = if (w != null) weatherTint(w.look.tint, w.day) else p.fill
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                if (w != null) "${w.temp.roundToInt()}°" else "–", color = p.ink,
+                                style = num(30.sp, FontWeight.SemiBold).copy(lineHeight = 30.sp), maxLines = 1, softWrap = false
+                            )
+                        }
+                    }
+                    // Zeile 2: KW + zweite Stadt links, Ort rechts (bündig unter dem „°“)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text("KW ${now.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", color = p.sub, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                            Spacer(Modifier.width(5.dp))
+                            TwIcon(Ic.globe, tint = p.muted, size = 12.dp)
+                            Spacer(Modifier.width(5.dp))
+                            FitText(
+                                "${secondName(store)} ${two(there.hour)}:${two(there.minute)}", p.sub,
+                                androidx.compose.ui.text.TextStyle(fontSize = 12.sp), Modifier.weight(1f, fill = false), min = 8f
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Row(
+                            Modifier
+                                .weight(1f, fill = false)
+                                .clickable { nav.go(Tab.WETTER) },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TwIcon(Ic.pin, size = 11.dp, tint = p.sub)
+                            Spacer(Modifier.width(3.dp))
+                            FitText(
+                                when {
+                                    WeatherRepo.homeName.isNotBlank() -> WeatherRepo.homeName
+                                    WeatherRepo.loading -> "Wird geladen …"
+                                    else -> "–"
+                                },
+                                p.sub, androidx.compose.ui.text.TextStyle(fontSize = 11.5.sp), Modifier.weight(1f, fill = false), min = 8f
+                            )
+                        }
                     }
                 }
                 Box(
                     Modifier
-                        .offset(x = 8.dp)
-                        .size(width = 36.dp, height = 44.dp)
+                        .size(width = 32.dp, height = 44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { nav.overlay = Overlay.Settings },
                     contentAlignment = Alignment.Center
                 ) { TwIcon(Ic.more, size = 20.dp, desc = "Einstellungen") }
             }
+            BleedDivider(16.dp, 11.dp)
+            // Höhe · Sonne · Taupunkt nebeneinander
+            Row(
+                Modifier
+                    .padding(end = 10.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { nav.go(Tab.WETTER) },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                InlineMetric(Ic.mountain, p.sub, if (alt != null) "${fmt(alt, 0)} m" else "–", "", Modifier.weight(1f, fill = false)) { nav.go(Tab.HOEHE) }
+                Spacer(Modifier.width(8.dp))
+                InlineMetric(Ic.sun, p.accent, if (w != null) "${sunHours(w.sunH)} Std." else "–", "Sonne", Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(8.dp))
+                InlineMetric(Ic.droplet, p.fill, if (w != null && !w.dew.isNaN()) "${w.dew.roundToInt()}°" else "–", "Taupunkt", Modifier.weight(1f, fill = false))
+            }
         }
-        BleedDivider(16.dp, 14.dp)
-        WeatherBlock(nav, store, askLocation, big = 38)
+        if (!Loc.hasPermission(ctx)) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Standort erlauben", color = p.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { askLocation() }
+            )
+        } else if (w == null && !WeatherRepo.loading && WeatherRepo.error != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(WeatherRepo.error ?: "", color = p.sub, fontSize = 12.sp)
+        }
+    }
+}
+
+/** Ein Wert der Kopf-Kachel in einer Reihe: Symbol, Wert fett, Einheit grau – schrumpft statt abgeschnitten zu werden. */
+@Composable
+private fun InlineMetric(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color,
+    value: String, unit: String, modifier: Modifier, onClick: (() -> Unit)? = null
+) {
+    val p = LocalPal.current
+    var m = modifier.heightIn(min = 22.dp)
+    if (onClick != null) m = m.clip(RoundedCornerShape(6.dp)).clickable { onClick() }
+    Row(m, verticalAlignment = Alignment.CenterVertically) {
+        TwIcon(icon, size = 14.dp, tint = tint)
+        Spacer(Modifier.width(5.dp))
+        FitText(value, p.ink, num(13.sp, FontWeight.SemiBold), Modifier.weight(1f, fill = false), min = 8f)
+        if (unit.isNotEmpty()) {
+            Spacer(Modifier.width(4.dp))
+            FitText(unit, p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 7f)
+        }
     }
 }
 
@@ -572,33 +661,38 @@ fun TimeTile(nav: Nav, store: Store) {
         ?: store.alarms.firstOrNull()
     val on = next?.enabled == true
     Box {
-        Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
+        // Kompakt (14.0): Weckzeit links, daneben klein „Wecker · Ort“ und die zweite Stadt, Schalter rechts
+        Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(
+                Row(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { nav.overlay = Overlay.EditAlarm(next?.id) }
+                        .clickable { nav.overlay = Overlay.EditAlarm(next?.id) },
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TwIcon(Ic.alarm, size = 14.dp, tint = p.sub)
-                        Spacer(Modifier.width(5.dp))
-                        FitText("Wecker · ${shortCity(ZoneId.systemDefault().id)}", p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 9f)
-                    }
                     if (next == null) {
-                        Text("Noch keiner – tippen zum Anlegen", color = p.ink, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))
+                        Text("Noch kein Wecker – tippen zum Anlegen", color = p.ink, fontSize = 15.sp, modifier = Modifier.padding(vertical = 8.dp))
                     } else {
-                        FitText(
-                            "${two(next.hour)}:${two(next.minute)}", if (on) p.ink else p.muted,
-                            num(36.sp, FontWeight.SemiBold).copy(lineHeight = 41.sp), min = 20f
+                        Text(
+                            "${two(next.hour)}:${two(next.minute)}", color = if (on) p.ink else p.muted,
+                            style = num(34.sp, FontWeight.SemiBold).copy(lineHeight = 38.sp), maxLines = 1, softWrap = false
                         )
+                        Spacer(Modifier.width(12.dp))
                         val there = secondTime(store, AlarmScheduler.nextTrigger(next))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TwIcon(Ic.globe, size = 13.dp, tint = p.sub)
-                            Spacer(Modifier.width(5.dp))
-                            FitText(secondName(store), p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 9f)
-                            Spacer(Modifier.width(5.dp))
-                            FitText("${two(there.hour)}:${two(there.minute)}", if (on) p.sub else p.muted, num(13.5.sp, FontWeight.SemiBold), min = 9f)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TwIcon(Ic.alarm, size = 13.dp, tint = p.sub)
+                                Spacer(Modifier.width(5.dp))
+                                FitText("Wecker · ${shortCity(ZoneId.systemDefault().id)}", p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 8f)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TwIcon(Ic.globe, size = 13.dp, tint = p.sub)
+                                Spacer(Modifier.width(5.dp))
+                                FitText(secondName(store), p.sub, androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp), Modifier.weight(1f, fill = false), min = 8f)
+                                Spacer(Modifier.width(5.dp))
+                                FitText("${two(there.hour)}:${two(there.minute)}", if (on) p.sub else p.muted, num(13.sp, FontWeight.SemiBold), min = 8f)
+                            }
                         }
                     }
                 }
@@ -619,7 +713,7 @@ fun TimeTile(nav: Nav, store: Store) {
                 }
             }
             if (HomeCfg.quickOn && HomeCfg.quick.isNotEmpty()) {
-                BleedDivider(16.dp, 14.dp)
+                BleedDivider(16.dp, 11.dp)
                 QuickRow(nav, store)
             }
         }
@@ -815,8 +909,8 @@ private fun QuickPill(
     val strong = time != null || on
     Row(
         Modifier
-            .height(42.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .height(36.dp)
+            .clip(RoundedCornerShape(18.dp))
             .background(if (strong) p.fill else p.fill.copy(alpha = if (p.dark) 0.22f else 0.42f))
             .clickable { onClick() }
             .padding(horizontal = pad),

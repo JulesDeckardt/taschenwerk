@@ -133,28 +133,20 @@ private fun cleanCalc(s: String): String {
 }
 
 /**
- * Rechner-Kachel. Zugeklappt: Feld (Zahlen kommen von der Handy-Tastatur) und darunter nur ÷ × − + =.
- * Aufgeklappt: zusätzlich eine flache Zahlenreihe 1–0 und eine Reihe , ÷ × − + ⌫ = (⌫ lang drücken löscht alles).
- * Der Klapp-Zustand wird gemerkt.
+ * Rechner-Kachel (14.0, Entwurf „D“): eine Anzeigezeile – links „→ MXN“ und grau die Zwischensumme,
+ * rechts die Rechnung – und darunter 5 × 4 Tasten:
+ * 7 8 9 ÷ ⌫ / 4 5 6 × AC / 1 2 3 − % / 00 0 , + =.
+ * Die Tastenhöhe [keyH] gibt die Startseite vor, damit alle Kacheln genau auf den Bildschirm passen.
  */
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
-fun CalcTile(onOpen: (() -> Unit)? = null) {
+fun CalcTile(onOpen: (() -> Unit)? = null, keyH: Dp = 40.dp) {
     val ctx = LocalContext.current
     val store = remember { Store.get(ctx) }
     val p = LocalPal.current
-    val focusManager = LocalFocusManager.current
-    var open by remember { mutableStateOf(store.getBool("calcOpen", false)) }
-    var field by remember { mutableStateOf(TextFieldValue("")) }
+    var expr by remember { mutableStateOf("") }
     var lastExpr by remember { mutableStateOf("") }
     var justEval by remember { mutableStateOf(false) }
-    var focused by remember { mutableStateOf(false) }
 
-    fun set(t: String) {
-        field = TextFieldValue(t, TextRange(t.length))
-    }
-
-    val expr = field.text
     // Zwischensumme bleibt stehen, auch direkt nach + − × ÷
     val src = previewSource(expr)
     val hasOp = src.drop(1).any { it in OPS || it == '%' }
@@ -165,7 +157,7 @@ fun CalcTile(onOpen: (() -> Unit)? = null) {
     val incoming = CalcBridge.toCalc
     LaunchedEffect(incoming) {
         if (incoming != null) {
-            set(incoming)
+            expr = cleanCalc(incoming)
             lastExpr = ""
             justEval = false
             CalcBridge.toCalc = null
@@ -173,176 +165,106 @@ fun CalcTile(onOpen: (() -> Unit)? = null) {
     }
 
     fun press(k: String) {
-        val e = field.text
+        val e = expr
         val last = e.lastOrNull()
         when (k) {
-            "AC" -> { set(""); lastExpr = ""; justEval = false }
-            "⌫" -> { set(e.dropLast(1)); justEval = false }
+            "AC" -> { expr = ""; lastExpr = ""; justEval = false }
+            "⌫" -> { expr = e.dropLast(1); justEval = false }
             "=" -> {
                 val op = e.drop(1).any { it in OPS || it == '%' }
                 calcEval(e)?.let { r ->
                     if (op) {
                         lastExpr = e
-                        set(fmt(r, 8).replace(".", ""))
+                        expr = fmt(r, 8).replace(".", "")
                         justEval = true
                     }
                 }
             }
             "÷", "×", "−", "+" -> {
                 justEval = false
-                set(
-                    when {
-                        e.isEmpty() -> if (k == "−") "−" else ""
-                        last != null && last in OPS -> e.dropLast(1) + k
-                        else -> e + k
-                    }
-                )
+                expr = when {
+                    e.isEmpty() -> if (k == "−") "−" else ""
+                    last != null && last in OPS -> e.dropLast(1) + k
+                    else -> e + k
+                }
+            }
+            "%" -> {
+                justEval = false
+                if (last != null && (last.isDigit() || last == '%')) expr = (e + "%").take(500)
             }
             "," -> {
-                if (justEval) { set("0,"); justEval = false; return }
+                if (justEval) { expr = "0,"; justEval = false; return }
                 val seg = e.takeLastWhile { it.isDigit() || it == ',' }
-                if (!seg.contains(',')) set(e + if (seg.isEmpty()) "0," else ",")
+                if (!seg.contains(',')) expr = e + if (seg.isEmpty()) "0," else ","
+            }
+            "00" -> {
+                val seg = e.takeLastWhile { it.isDigit() || it == ',' }
+                expr = when {
+                    justEval || e.isEmpty() -> "0"
+                    seg == "0" -> e
+                    seg.isEmpty() -> e + "0"
+                    else -> (e + "00").take(500)
+                }
+                justEval = false
             }
             else -> {
-                set(if (justEval) k else (e + k).take(500))
+                expr = if (justEval) k else (e + k).take(500)
                 justEval = false
             }
         }
     }
 
-    fun onType(v: TextFieldValue) {
-        val clean = cleanCalc(v.text)
-        if (clean == field.text) {
-            if (v.text == clean) field = v
-            return
-        }
-        var t = clean
-        if (justEval) {
-            // Nach „=“: eine neue Zahl beginnt eine neue Rechnung, ein Rechenzeichen rechnet mit dem Ergebnis weiter
-            val old = field.text
-            if (t.length > old.length && t.startsWith(old)) {
-                val add = t.substring(old.length)
-                if (add[0].isDigit()) t = add
-                else if (add[0] == ',') t = "0$add"
-            }
-            justEval = false
-        }
-        field = if (t == v.text) v else TextFieldValue(t, TextRange(t.length))
-    }
-
-    // Beim Tippen ins Feld die ganze Kachel über die Tastatur schieben
-    val bring = remember { BringIntoViewRequester() }
-    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
-    LaunchedEffect(focused, imeBottom) {
-        if (focused) {
-            kotlinx.coroutines.delay(60)
-            bring.bringIntoView()
-        }
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .bringIntoViewRequester(bring)
-            .animateContentSize(),
-        padding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                var tm = Modifier.padding(start = 2.dp)
-                if (onOpen != null) tm = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onOpen() }
-                    .padding(start = 2.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
-                Row(tm, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Rechner", color = p.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    if (onOpen != null) {
-                        Spacer(Modifier.width(4.dp))
-                        TwIcon(Ic.openArrow, tint = p.muted, size = 14.dp)
-                    }
-                }
-            }
-            if (current != null) {
-                SmallChip("→ ${store.mainCur}") { CalcBridge.push = fmt(current, 2) }
-                Spacer(Modifier.width(8.dp))
-            }
-            FoldButton(open) {
-                open = !open
-                store.putBool("calcOpen", open)
-                focusManager.clearFocus()
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-
-        // Eingabefeld
-        val shape = RoundedCornerShape(16.dp)
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .height(70.dp)
-                .clip(shape)
-                .background(p.bg)
-                .border(if (focused) 2.dp else 1.dp, if (focused) p.accent else p.line, shape)
-                .padding(horizontal = 14.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.End
-        ) {
-            // Aufgeklappt (eigene Tasten): Zeile wie im großen Rechner – schrumpft, dann bleibt rechts das Getippte sichtbar
-            if (open && field.text.isNotEmpty()) EndScrollText(field.text, num(28.sp, FontWeight.SemiBold), p.ink, 18.sp, typing = true)
-            else {
-            // Mit Handy-Tastatur: Schrift schrumpft mit der Länge (bis 18 sp), danach scrollt das Feld mit dem Cursor
-            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-            val fieldW = with(androidx.compose.ui.platform.LocalDensity.current) { (LocalConfiguration.current.screenWidthDp.dp - 88.dp).toPx() }
-            val fullW = remember(field.text) { measurer.measure(field.text.ifEmpty { "0" }, num(28.sp, FontWeight.SemiBold), softWrap = false, maxLines = 1).size.width }
-            val fieldSize = if (fullW > fieldW) (28f * fieldW / fullW * 0.98f).coerceAtLeast(18f) else 28f
-            BasicTextField(
-                value = field,
-                onValueChange = { onType(it) },
-                singleLine = true,
-                readOnly = open,
-                textStyle = num(fieldSize.sp, FontWeight.SemiBold).copy(color = p.ink, textAlign = TextAlign.End),
-                cursorBrush = SolidColor(p.ink),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { press("=") }),
-                modifier = Modifier
+    Box {
+        Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
+            // Anzeige: links „→ MXN“ + Zwischensumme (grau), rechts die Rechnung – rechts bleibt immer das Getippte sichtbar
+            Row(
+                Modifier
                     .fillMaxWidth()
-                    .onFocusChanged { focused = it.isFocused },
-                decorationBox = { inner ->
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                        if (field.text.isEmpty()) Text("Zahl eingeben", color = p.muted, fontSize = 17.sp)
-                        inner()
+                    .heightIn(min = 40.dp)
+                    .padding(start = 2.dp, end = if (onOpen != null) 22.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(Modifier.weight(0.45f, fill = false), verticalAlignment = Alignment.CenterVertically) {
+                    if (current != null) {
+                        SmallChip("→ ${store.mainCur}") { CalcBridge.push = fmt(current, 2) }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    val small = when {
+                        justEval && lastExpr.isNotEmpty() -> "$lastExpr ="
+                        preview != null -> fmt(preview, 8)
+                        else -> ""
+                    }
+                    Text(small, color = p.sub, style = num(15.sp, FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    if (expr.isEmpty()) Text("0", color = p.muted, style = num(24.sp, FontWeight.SemiBold), maxLines = 1)
+                    else EndScrollText(expr, num(24.sp, FontWeight.SemiBold), p.ink, 16.sp, typing = true)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            val rows = listOf(
+                listOf("7", "8", "9", "÷", "⌫"),
+                listOf("4", "5", "6", "×", "AC"),
+                listOf("1", "2", "3", "−", "%"),
+                listOf("00", "0", ",", "+", "=")
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                rows.forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { k ->
+                            CalcKey(k, Modifier.weight(1f), keyH, onLong = if (k == "⌫") ({ press("AC") }) else null) { press(k) }
+                        }
                     }
                 }
-            )
-            }
-            val small = when {
-                justEval && lastExpr.isNotEmpty() -> "$lastExpr ="
-                preview != null -> fmt(preview, 8)
-                else -> ""
-            }
-            Text(small, color = p.sub, style = num(15.sp, FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.height(10.dp))
-
-        if (open) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                "1234567890".forEach { c ->
-                    CalcKey(c.toString(), Modifier.weight(1f), 40.dp) { press(c.toString()) }
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(",", "÷", "×", "−", "+", "⌫", "=").forEach { k ->
-                    CalcKey(k, Modifier.weight(1f), 42.dp, onLong = if (k == "⌫") ({ press("AC") }) else null) { press(k) }
-                }
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("÷", "×", "−", "+", "=").forEach { k ->
-                    CalcKey(k, Modifier.weight(1f), 42.dp) { press(k) }
-                }
             }
         }
+        if (onOpen != null) Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .size(28.dp)
+                .clickable { onOpen() }
+        ) { OpenArrow() }
     }
 }
 
@@ -356,17 +278,19 @@ private fun CalcKey(k: String, modifier: Modifier, h: Dp, onLong: (() -> Unit)? 
         digit -> p.card
         else -> p.track
     }
-    val shape = RoundedCornerShape(50)
+    // flache Tasten als Pille, hohe Tasten mit runden Ecken (nicht kreisrund)
+    val shape = RoundedCornerShape(minOf(h / 2, 20.dp))
     var m = modifier
         .height(h)
         .clip(shape)
         .background(bg)
     if (digit && p.cardRing != Color.Transparent) m = m.border(1.dp, p.cardRing, shape)
     Box(m.combinedClickable(onLongClick = onLong, onClick = onTap), contentAlignment = Alignment.Center) {
-        if (k == "⌫") TwIcon(Ic.backspace, size = 19.dp, desc = "Löschen")
+        if (k == "⌫") TwIcon(Ic.backspace, size = if (h > 46.dp) 22.dp else 19.dp, desc = "Löschen")
         else Text(
             k, color = if (k == "=") p.onFill else p.ink,
-            fontSize = if (digit) 18.sp else 19.sp, fontWeight = FontWeight.SemiBold
+            fontSize = (if (digit) 18f else 19f).let { base -> (base + ((h.value - 40f) / 6f).coerceIn(0f, 4f)).sp },
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
@@ -377,6 +301,8 @@ data class NoteItem(val id: Long, val text: String, val done: Boolean)
 
 object Notes {
     var items by mutableStateOf<List<NoteItem>>(emptyList())
+    /** Notiz-Kachel aufgeklappt? (Startseite hält dann die Rechner-Größe fest) */
+    var tileOpen by mutableStateOf(false)
     private var loaded = false
 
     fun load(store: Store) {
@@ -423,6 +349,7 @@ fun NotesTile() {
     val p = LocalPal.current
     remember { Notes.load(store); 0 }
     var open by remember { mutableStateOf(store.getBool("notesOpen", false)) }
+    androidx.compose.runtime.SideEffect { Notes.tileOpen = open }
     val items = Notes.items
     fun update(list: List<NoteItem>) {
         Notes.items = list

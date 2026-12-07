@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -126,10 +128,31 @@ fun StartScreen(nav: Nav) {
         },
         modifier = Modifier.fillMaxSize()
     ) {
+        // Die Rechner-Tasten wachsen/schrumpfen so, dass alle Kacheln genau auf den Bildschirm passen
+        // (Notiz endet knapp über der unteren Leiste). Bei offener Notiz oder Tastatur bleibt die Größe stehen.
+        val dens = androidx.compose.ui.platform.LocalDensity.current
+        val imeOpen = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(dens) > 0
+        var calcKey by remember { mutableStateOf(store.getLong("calcKeyDp", 40L).toFloat()) }
+        val calcShown = HomeCfg.tiles.any { it.first == "calc" && it.second }
+        var contentH by remember { mutableStateOf(0f) }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val viewH = maxHeight
+        val notesOpen = Notes.tileOpen
+        LaunchedEffect(contentH, viewH, imeOpen, notesOpen, calcShown) {
+            if (!calcShown || notesOpen || imeOpen || contentH <= 0f) return@LaunchedEffect
+            val extra = viewH.value - contentH
+            val nk = (kotlin.math.floor((calcKey + (extra - 1f) / 4f) * 2f) / 2f).coerceIn(34f, 72f)
+            if (kotlin.math.abs(nk - calcKey) >= 0.5f) {
+                calcKey = nk
+                store.putLong("calcKeyDp", nk.toLong())
+            }
+        }
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .wrapContentHeight(Alignment.Top)
+                .onSizeChanged { sz -> contentH = with(dens) { sz.height.toDp().value } }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -160,12 +183,12 @@ fun StartScreen(nav: Nav) {
                         }
                         "altitude" -> AltitudeTile(nav, CARD_MIN)
                         "breath" -> BreathMini()
-                        "calc" -> CalcTile(onOpen = if (showOpenArrows) ({ nav.go(Tab.RECHNER, 0) }) else null)
+                        "calc" -> CalcTile(onOpen = if (showOpenArrows) ({ nav.go(Tab.RECHNER, 0) }) else null, keyH = calcKey.dp)
                         "notes" -> NotesTile()
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+        }
         }
     }
 }
