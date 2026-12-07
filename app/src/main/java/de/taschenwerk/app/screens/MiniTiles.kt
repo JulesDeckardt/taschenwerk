@@ -38,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -241,7 +243,24 @@ fun CalcTile(onOpen: (() -> Unit)? = null, keyH: Dp = 40.dp) {
                     }
                     Spacer(Modifier.width(8.dp))
                     // rechts die Rechnung, rechtsbündig bis an den Rand
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            // links weich ausblenden, wenn der Anfang einer langen Rechnung aus dem Bild rutscht
+                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                val fade = 18.dp.toPx()
+                                drawRect(
+                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade
+                                    ),
+                                    size = androidx.compose.ui.geometry.Size(fade, size.height),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                                )
+                            },
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
                         if (expr.isEmpty()) Text("0", color = p.muted, style = num(24.sp, FontWeight.SemiBold), maxLines = 1)
                         else EndScrollText(expr, num(24.sp, FontWeight.SemiBold), p.ink, 16.sp, typing = true)
                     }

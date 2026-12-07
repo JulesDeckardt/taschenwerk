@@ -551,15 +551,16 @@ fun HeadWeatherTile(nav: Nav, store: Store, askLocation: () -> Unit) {
             // Höhe · Sonne · Taupunkt nebeneinander
             Row(
                 Modifier
+                    .fillMaxWidth()
                     .padding(end = 10.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { nav.go(Tab.WETTER) },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                InlineMetric(Ic.mountain, p.sub, if (alt != null) "${fmt(alt, 0)} m" else "–", "", Modifier.weight(1f, fill = false)) { nav.go(Tab.HOEHE) }
+                InlineMetric(Ic.mountain, p.sub, if (alt != null) "${fmt(alt, 0)} m" else "–", "", Modifier) { nav.go(Tab.HOEHE) }
                 Spacer(Modifier.width(8.dp))
-                InlineMetric(Ic.sun, p.accent, if (w != null) "${sunHours(w.sunH)} Std." else "–", "Sonne", Modifier.weight(1f, fill = false))
+                InlineMetric(Ic.sun, p.accent, if (w != null) "${sunHours(w.sunH)} Std." else "–", "Sonne", Modifier)
                 Spacer(Modifier.width(8.dp))
                 InlineMetric(Ic.droplet, p.fill, if (w != null && !w.dew.isNaN()) "${w.dew.roundToInt()}°" else "–", "Taupunkt", Modifier.weight(1f, fill = false))
             }
