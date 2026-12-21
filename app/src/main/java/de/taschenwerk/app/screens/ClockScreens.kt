@@ -564,7 +564,11 @@ fun WorldPage() {
                 )
             }
             Divider()
-            Spacer(Modifier.height(2.dp))
+            // Hinweis oben statt unten – unten lag er unter dem gelben +
+            Text(
+                "Lange drücken zum Entfernen", color = p.muted, fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
             store.zones.forEach { z ->
                 val zid = runCatching { ZoneId.of(z) }.getOrNull() ?: return@forEach
                 val t = ZonedDateTime.now(zid)
@@ -592,10 +596,6 @@ fun WorldPage() {
                     }
                 }
             }
-            Text(
-                "Lange drücken zum Entfernen", color = p.muted, fontSize = 12.sp,
-                modifier = Modifier.padding(start = 4.dp)
-            )
             Spacer(Modifier.height(90.dp))
         }
         Fab(

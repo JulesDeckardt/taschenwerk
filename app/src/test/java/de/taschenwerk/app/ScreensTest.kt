@@ -390,8 +390,11 @@ class ScreensTest {
         File(dir, "startseite-op9.png").outputStream().use { bmp!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    /** Echte Startseite auf dem OnePlus 9: 412 × 915 dp, minus Statusleiste (32) und Gesten-Leiste (24), mit Bereichs-Leiste */
-    private fun op9(name: String, scale: Float, navH: Int = 24) {
+    /**
+     * Echte Startseite auf dem OnePlus 9 des Nutzers, wie es eingestellt ist (Bildschirmfoto 21.12.):
+     * vergrößerte Anzeige = 360 × 800 dp, minus Statusleiste (34) und 3-Tasten-Navigation (45), mit Bereichs-Leiste.
+     */
+    private fun op9(name: String, scale: Float, navH: Int = 45) {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_COARSE_LOCATION)
         val store = Store.get(app)
@@ -414,7 +417,7 @@ class ScreensTest {
             CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
                 AppTheme(Scheme.GELB, 1) {
                     val p = LocalPal.current
-                    Column(Modifier.width(412.dp).height((915 - 32 - navH).dp).background(p.bg)) {
+                    Column(Modifier.width(360.dp).height((800 - 34 - navH).dp).background(p.bg)) {
                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { de.taschenwerk.app.screens.StartScreen(Nav()) }
                         de.taschenwerk.app.NavBar(Tab.START) {}
                     }
@@ -435,9 +438,9 @@ class ScreensTest {
         NavCfg.mode = NavCfg.MINI
     }
 
-    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xxhdpi") fun op9Normal() = op9("op9-schrift-100", 1.0f)
-    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xxhdpi") fun op9Gross() = op9("op9-schrift-130", 1.3f)
-    @Test @Config(sdk = [34], qualifiers = "w412dp-h2000dp-xxhdpi") fun op9Tasten() = op9("op9-3-tasten-100", 1.0f, navH = 48)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h2000dp-xxhdpi") fun op9Normal() = op9("op9-schrift-100", 1.0f)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h2000dp-xxhdpi") fun op9Gross() = op9("op9-schrift-130", 1.3f)
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h2000dp-xxhdpi") fun op9Gesten() = op9("op9-gesten-100", 1.0f, navH = 24)
 
     /** Sechs Schnellzugriffe in zwei Reihen */
     @Test fun sechsKnoepfe() {

@@ -218,12 +218,12 @@ fun CalcTile(onOpen: (() -> Unit)? = null, keyH: Dp = 40.dp) {
     }
 
     Box {
-        Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)) {
             // Anzeige: links „→ MXN“ + Zwischensumme (grau), rechts die Rechnung – rechts bleibt immer das Getippte sichtbar
             androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 34.dp)
                     .padding(start = 2.dp, end = if (onOpen != null) 22.dp else 4.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -264,7 +264,7 @@ fun CalcTile(onOpen: (() -> Unit)? = null, keyH: Dp = 40.dp) {
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             val rows = listOf(
                 listOf("7", "8", "9", "÷", "⌫"),
                 listOf("4", "5", "6", "×", "AC"),

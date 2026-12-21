@@ -468,13 +468,13 @@ fun HeadWeatherTile(nav: Nav, store: Store, askLocation: () -> Unit) {
     val w = WeatherRepo.home
     val alt = rememberHomeAltitude(store)
     val d0 = androidx.compose.ui.platform.LocalDensity.current
-    Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 12.dp)) {
+    Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 6.dp, top = 11.dp, bottom = 10.dp)) {
         // Kopf wächst mit der Systemschrift nur bis 115 %, damit alles in einer Zeile bleibt
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d0.density, d0.fontScale.coerceAtMost(1.15f))
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     // Zeile 1: Datum links, Symbol + Temperatur rechts
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         var headSize by remember(wd, mon) { mutableStateOf(22f) }
@@ -547,7 +547,7 @@ fun HeadWeatherTile(nav: Nav, store: Store, askLocation: () -> Unit) {
                     contentAlignment = Alignment.Center
                 ) { TwIcon(Ic.more, size = 20.dp, desc = "Einstellungen") }
             }
-            BleedDivider(16.dp, 11.dp)
+            BleedDivider(16.dp, 8.dp)
             // Höhe · Sonne · Taupunkt nebeneinander
             Row(
                 Modifier
@@ -585,7 +585,7 @@ private fun InlineMetric(
     value: String, unit: String, modifier: Modifier, onClick: (() -> Unit)? = null
 ) {
     val p = LocalPal.current
-    var m = modifier.heightIn(min = 22.dp)
+    var m = modifier.heightIn(min = 20.dp)
     if (onClick != null) m = m.clip(RoundedCornerShape(6.dp)).clickable { onClick() }
     Row(m, verticalAlignment = Alignment.CenterVertically) {
         TwIcon(icon, size = 14.dp, tint = tint)
@@ -663,7 +663,7 @@ fun TimeTile(nav: Nav, store: Store) {
     val on = next?.enabled == true
     Box {
         // Kompakt (14.0): Weckzeit links, daneben klein „Wecker · Ort“ und die zweite Stadt, Schalter rechts
-        Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier
@@ -677,7 +677,7 @@ fun TimeTile(nav: Nav, store: Store) {
                     } else {
                         Text(
                             "${two(next.hour)}:${two(next.minute)}", color = if (on) p.ink else p.muted,
-                            style = num(34.sp, FontWeight.SemiBold).copy(lineHeight = 38.sp), maxLines = 1, softWrap = false
+                            style = num(34.sp, FontWeight.SemiBold).copy(lineHeight = 36.sp), maxLines = 1, softWrap = false
                         )
                         Spacer(Modifier.width(12.dp))
                         val there = secondTime(store, AlarmScheduler.nextTrigger(next))
@@ -714,7 +714,7 @@ fun TimeTile(nav: Nav, store: Store) {
                 }
             }
             if (HomeCfg.quickOn && HomeCfg.quick.isNotEmpty()) {
-                BleedDivider(16.dp, 11.dp)
+                BleedDivider(16.dp, 8.dp)
                 QuickRow(nav, store)
             }
         }
@@ -910,8 +910,8 @@ private fun QuickPill(
     val strong = time != null || on
     Row(
         Modifier
-            .height(36.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .height(34.dp)
+            .clip(RoundedCornerShape(17.dp))
             .background(if (strong) p.fill else p.fill.copy(alpha = if (p.dark) 0.22f else 0.42f))
             .clickable { onClick() }
             .padding(horizontal = pad),
