@@ -442,6 +442,13 @@ class ScreensTest {
     @Test @Config(sdk = [34], qualifiers = "w360dp-h2000dp-xxhdpi") fun op9Gross() = op9("op9-schrift-130", 1.3f)
     @Test @Config(sdk = [34], qualifiers = "w360dp-h2000dp-xxhdpi") fun op9Gesten() = op9("op9-gesten-100", 1.0f, navH = 24)
 
+    /** Weltzeit-Tab in Handy-Höhe: Hinweis darf nicht unter dem + liegen */
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h2000dp-xxhdpi") fun weltzeit() {
+        snap("weltzeit-100", 1.0f) {
+            androidx.compose.foundation.layout.Box(Modifier.width(328.dp).height(640.dp)) { de.taschenwerk.app.screens.WorldPage() }
+        }
+    }
+
     /** Sechs Schnellzugriffe in zwei Reihen */
     @Test fun sechsKnoepfe() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
